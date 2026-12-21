@@ -23,7 +23,7 @@ import webbrowser
 from urllib.parse import urlparse, quote
 
 APP_NAME = "Get UID _ TREND"
-APP_VER = "1.6"
+APP_VER = "1.7"
 
 # Ky hieu "chep" hien trong o Post ID. Da do tren Treeview Windows 21/12/2025:
 # U+29C9 hien ro va dung nghia (hai hinh vuong chong nhau).
@@ -119,6 +119,12 @@ ID_KEYS = [
     "owning_profile_id", "content_owner_id",
     "page_id", "pageID",
     "actor_id", "user_id", "profile_id", "profileId",
+    # `userID` (chu D hoa) = ID THAT cua trang khi link la ten tuy chinh.
+    "userID",
+    # Nhom duoi day deu la ID cua NGUOI DANG DANG NHAP — do that 21/12/2025 tren
+    # nhieu trang khac nhau, tat ca cung tra ve mot so. Boc ra KHONG phai de dung,
+    # ma de LOAI TRU trong `build()`.
+    "viewerID", "qeid", "accountId", "ACCOUNT_ID", "USER_ID", "actorID", "actorId",
     "delegate_page_id", "source_id",
     "media_id", "fbid",
     "ad_archive_id", "adArchiveID", "adArchiveId",
@@ -263,6 +269,13 @@ def extract(html, base_url=""):
     for m in RE_ID.finditer(html):
         key = None
         seg = m.group(0)
+        # ⚠️ ĐỪNG đổi thành `\\?"(...)\\?"` cho khớp RE_ID ở trên. Nhìn thì là sửa
+        # một thiếu sót thật (khoá ghi dạng escaped `\"page_id\":\"123\"` bị bỏ qua
+        # im lặng), nhưng ĐÃ THỬ ngày 21/12/2025 và nó gây hồi quy nặng: mở thêm
+        # hàng loạt ID vào tập ứng viên khiến `rank_post_ids` chọn sai Post ID —
+        # reel ra `122115263780366171` thay vì `1128579363552114` (số chủ đã xác
+        # nhận dán được vào trình quảng cáo). Muốn sửa thì phải chỉnh bộ xếp hạng
+        # trước và đo lại trên link thật, đừng đổi riêng dòng này.
         km = re.search(r'"(' + _KEY_ALT + r')"', seg)
         if km:
             key = km.group(1)
@@ -410,10 +423,45 @@ def confidence_of(post, oid, key, kind=None):
 def build(ids, kind=None, oid=None):
     ids = ids or {}
 
-    owner = _first(ids, "owning_profile_id", "content_owner_id", "page_id",
-                   "delegate_page_id", "actor_id", "profile_id", "user_id")
+    # --- Loai ID cua NGUOI DANG DANG NHAP ---
+    # Do that 21/12/2025: moi trang Facebook deu nhung id cua chinh nguoi dang xem
+    # (`viewerID`, `qeid`, `accountId`, `profile_id`, `fbid`...) va danh sach page ho
+    # duoc quyen quan ly (`delegate_page_id`). App cu lay nham may so do lam Page/Owner,
+    # nen quet trang nguoi khac lai ra ID cua minh — chi "dung" khi quet chinh trang
+    # cua minh, vi luc do hai so tinh co trung nhau.
+    KHOA_NGUOI_XEM = ("viewerID", "qeid", "accountId", "ACCOUNT_ID", "USER_ID",
+                      "actorID", "actorId")
+    nguoi_xem = {x for k in KHOA_NGUOI_XEM for x in ids.get(k, []) if x}
+    # `userID` doi nghia theo loai link, do that 21/12/2025:
+    #   link ten tuy chinh (kind None) -> userID[0] la TRANG dang xem, con lai la minh
+    #   trang reel/bai            -> userID la chinh NGUOI DANG XEM
+    ds_userid = ids.get("userID", [])
+    nguoi_xem |= set(ds_userid if kind is not None else ds_userid[1:])
 
-    ranked = rank_post_ids(ids, oid, kind)
+    def _sach(*khoa):
+        """Lay gia tri dau tien KHAC id nguoi dang xem."""
+        for k in khoa:
+            for v in ids.get(k, []):
+                if v and v not in nguoi_xem:
+                    return v
+        return None
+
+    # `userID` la ID THAT cua trang dang xem khi link la ten tuy chinh
+    # (`facebook.com/tencuaban`): HTML ghi
+    # `"viewerID":<minh>,"userVanity":"tencuaban","userID":<trang do>`.
+    # Xet TRUOC va KHONG loc qua `_sach`: quet chinh trang cua minh thi `userID`
+    # trung `viewerID`, loai di la mat luon dap an dung.
+    # ⛔ `delegate_page_id` da BO khoi danh sach — no la page cua NGUOI DANG NHAP.
+    owner = None
+    if kind is None:
+        owner = _first(ids, "userID")
+    if not owner:
+        owner = _sach("owning_profile_id", "content_owner_id", "page_id",
+                      "actor_id", "profile_id", "user_id")
+
+    # Loai luon khoi ung vien Post ID: `fbid`/`profile_id` cua nguoi dang xem cung
+    # lot vao day, lam link trang ca nhan tra ve chinh ID cua minh.
+    ranked = [x for x in rank_post_ids(ids, oid, kind) if x[0] not in nguoi_xem]
 
     post = post_key = None
     if ranked:
@@ -712,6 +760,10 @@ def resolve(url, cookie=None, proxy=None, timeout=25, stop=None):
     # tuong dan vao trinh quang cao duoc.
     if res["post"] and not last:
         last = "Chưa chắc ID bài — nên nhập cookie hoặc dùng tab DÁN HTML"
+    # Link trang ca nhan / fanpage: khong co bai nao de lay Post ID, nhung lay duoc
+    # Page ID la da dung viec. Bao "Không lấy được" o day la noi sai.
+    if not res["post"] and res["owner"]:
+        last = "Lấy được Page/Owner ID (link này là trang, không phải bài viết)"
     res["status"] = last or "Không lấy được"
     return res
 

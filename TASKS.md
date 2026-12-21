@@ -20,6 +20,50 @@
 
 ## ĐÃ XONG
 
+### v1.7 — 21/12/2025 — 🐞 Page/Owner trả nhầm danh tính phiên đăng nhập
+
+Chủ báo: quét link trang cá nhân của người khác thì cột Page/Owner ra sai, nhưng quét
+trang của chính mình lại ra đúng. Chính cái "đúng" đó là manh mối.
+
+- **Nguyên nhân:** mọi trang Facebook đều nhúng danh tính của *phiên đang duyệt*
+  (`viewerID`, `qeid`, `accountId`, `ACCOUNT_ID`, `USER_ID`, `actorID`, `actorId`) và
+  `delegate_page_id` — danh sách page mà phiên đó được quyền quản lý. `build()` lấy
+  mấy khoá này làm owner, nên quét trang người khác lại ra danh tính của chính mình;
+  quét trang của mình thì "đúng" chỉ vì hai thứ tình cờ trùng nhau.
+- **Sửa:** các khoá đó nay chỉ bóc ra **để loại trừ**; `delegate_page_id` bị gỡ khỏi
+  nguồn owner. Với link tên tuỳ chỉnh thì đáp án là `userID` — nhưng khoá này **đổi
+  nghĩa theo loại trang**: ở `/tencuaban` nó là trang đang xem (giá trị đầu), ở trang
+  reel nó lại là phiên đang duyệt. Nên phải xử lý tách theo `kind`.
+- Link trang không có Post ID là **đúng** (trang không phải bài viết). Trạng thái không
+  còn báo "Không lấy được" khi thật ra đã lấy được Page ID.
+
+#### ⛔ ĐÃ THỬ VÀ HOÀN TÁC: nới regex đọc tên khoá
+
+`extract()` lấy tên khoá bằng `re.search(r'"(...)"', seg)` trong khi `RE_ID` ngay trên
+lại cho phép dạng escaped `\"key\"`. Hệ quả thật: khoá nào Facebook ghi escaped thì
+khớp `RE_ID` nhưng **không đọc được tên → ID bị vứt im lặng**, nên trang reel có
+`page_id` mà `extract()` trả rỗng.
+
+Cho hai regex khớp nhau **nghe rất hợp lý nhưng gây hồi quy nặng**: nó thả thêm hàng
+loạt ID vào tập ứng viên làm `rank_post_ids` chọn sai Post ID — reel ra
+`122115263780366171` thay vì `1128579363552114` (số chủ đã xác nhận dán được vào trình
+quảng cáo). **Đã hoàn tác**, để lại cảnh báo ngay trên dòng code đó.
+
+⚠️ Vì vậy **reel hiện để Page/Owner TRỐNG** thay vì trả số sai như trước. Muốn lấy lại
+thì phải sửa bộ xếp hạng trước rồi mới nới regex, và đo lại trên link thật.
+
+⚠️ Bài học: 10/10 test vẫn xanh suốt cả hai lần hỏng, vì test dựng `ids` bằng tay nên
+không phản ánh HTML thật. Đụng `extract()` hay `rank_post_ids` thì **bắt buộc chạy lại
+trên link thật có cookie**, đừng tin mỗi test.
+
+### v1.6 — 21/12/2025
+
+- [x] **Sửa lệch cột:** `tv.column` đặt `anchor="w"` cho ô nhưng `tv.heading` mặc định
+      căn GIỮA → tiêu đề không thẳng hàng với dữ liệu. Nay heading cũng `anchor="w"`.
+- [x] **Page/Owner chép được như Post ID:** cùng ký hiệu ⧉, bấm ô là chép, nháy
+      "✓ ĐÃ CHÉP" đúng ô vừa chép, thêm mục chuột phải. `nhay_da_chep()` nhận tên cột
+      thay vì mặc định chỉ số 2.
+
 ### v1.5 — 21/12/2025 — ✅ cập nhật tự động ĐÃ CHẠY THẬT
 
 - [x] **Sửa nốt 2 nguyên nhân làm cập nhật kẹt**, chỉ lộ khi chạy thật từ bản 1.3:
