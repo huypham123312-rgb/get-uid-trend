@@ -1,4 +1,4 @@
-Get UID _ TREND v1.4 — HƯỚNG DẪN NHANH
+Get UID _ TREND v1.5 — HƯỚNG DẪN NHANH
 =====================================
 
 1. Double-click GetUID-TREND.exe

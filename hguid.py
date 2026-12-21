@@ -23,7 +23,7 @@ import webbrowser
 from urllib.parse import urlparse, quote
 
 APP_NAME = "Get UID _ TREND"
-APP_VER = "1.4"
+APP_VER = "1.5"
 
 # Ky hieu "chep" hien trong o Post ID. Da do tren Treeview Windows 21/12/2025:
 # U+29C9 hien ro va dung nghia (hai hinh vuong chong nhau).
@@ -860,12 +860,19 @@ def thay_file_va_chay_lai(file_moi):
         raise RuntimeError("Chỉ bản .exe mới tự cập nhật được. "
                            "Bản chạy từ mã nguồn thì dùng git pull.")
     hien_tai = os.path.abspath(sys.executable)
+    ten_exe = os.path.basename(hien_tai)
     bat = os.path.join(tempfile.gettempdir(), "capnhat-getuid.bat")
-    # KHONG doi theo PID: ban onefile cua PyInstaller chay HAI tien trinh
-    # (bootloader cha + app con), doi moi PID cha thi con van con giu khoa file
-    # va lenh move that bai IM LANG. Cu thu move lai cho toi khi Windows nha khoa.
+    # Do that 21/12/2025, hai lan hong:
+    #  1. Doi theo PID cha: ban onefile chay HAI tien trinh, con van giu khoa .exe
+    #     -> move that bai, ma .bat khong kiem errorlevel nen van chay tiep + tu xoa.
+    #  2. Chi thu move lai: tien trinh con thanh MO COI sau khi cua so dong, song
+    #     mai, giu khoa mai -> thu 40 lan cung vo ich.
+    # Nen phai GIET HAN moi tien trinh cung ten roi hang moi doi file.
     dong = [
         "@echo off",
+        "ping -n 3 127.0.0.1 >nul",
+        'taskkill /F /IM "' + ten_exe + '" >nul 2>&1',
+        "ping -n 3 127.0.0.1 >nul",
         "set /a n=0",
         ":thu",
         'move /y "' + file_moi + '" "' + hien_tai + '" >nul 2>&1',
@@ -1653,8 +1660,14 @@ def run_gui():
                     nut_capnhat.configure(text="Đang cài...")
                     try:
                         thay_file_va_chay_lai(payload)
-                        root.destroy()
-                        return
+                        # os._exit chu KHONG root.destroy(): khi thoat binh thuong,
+                        # bootloader cua PyInstaller di don thu muc _MEI... , khong
+                        # xoa duoc thi bat len hop "Failed to remove temporary
+                        # directory" VA DUNG O DO — app khong thoat han, file .exe
+                        # con bi khoa, ban cap nhat ket vinh vien (do that 21/12).
+                        # Thoat thang thi khong co buoc don dep nao de hong.
+                        root.update_idletasks()
+                        os._exit(0)
                     except Exception as e:
                         nut_capnhat.configure(state="normal", text="Cập nhật")
                         messagebox.showerror(APP_NAME, f"Không cài được: {e}")
