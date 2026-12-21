@@ -23,7 +23,7 @@ import webbrowser
 from urllib.parse import urlparse, quote
 
 APP_NAME = "Get UID _ TREND"
-APP_VER = "1.3"
+APP_VER = "1.4"
 
 # Ky hieu "chep" hien trong o Post ID. Da do tren Treeview Windows 21/12/2025:
 # U+29C9 hien ro va dung nghia (hai hinh vuong chong nhau).
@@ -860,16 +860,31 @@ def thay_file_va_chay_lai(file_moi):
         raise RuntimeError("Chỉ bản .exe mới tự cập nhật được. "
                            "Bản chạy từ mã nguồn thì dùng git pull.")
     hien_tai = os.path.abspath(sys.executable)
-    pid = os.getpid()
     bat = os.path.join(tempfile.gettempdir(), "capnhat-getuid.bat")
+    # KHONG doi theo PID: ban onefile cua PyInstaller chay HAI tien trinh
+    # (bootloader cha + app con), doi moi PID cha thi con van con giu khoa file
+    # va lenh move that bai IM LANG. Cu thu move lai cho toi khi Windows nha khoa.
     dong = [
         "@echo off",
-        ":doi",
-        'tasklist /FI "PID eq ' + str(pid) + '" 2>nul | find "' + str(pid) + '" >nul',
-        "if not errorlevel 1 (ping -n 2 127.0.0.1 >nul & goto doi)",
-        'move /y "' + file_moi + '" "' + hien_tai + '" >nul',
+        "set /a n=0",
+        ":thu",
+        'move /y "' + file_moi + '" "' + hien_tai + '" >nul 2>&1',
+        "if not errorlevel 1 goto xong",
+        "set /a n+=1",
+        "if %n% GEQ 40 goto thatbai",
+        "ping -n 2 127.0.0.1 >nul",
+        "goto thu",
+        ":xong",
         'start "" "' + hien_tai + '"',
         'del "%~f0"',
+        "exit /b 0",
+        ":thatbai",
+        "echo.",
+        "echo Khong thay duoc file sau 80 giay - co the app van dang chay.",
+        'echo Ban moi da tai ve: ' + file_moi,
+        "echo Hay dong app roi chep de file do len app cu.",
+        "echo.",
+        "pause",
     ]
     with open(bat, "w", encoding="utf-8") as f:
         f.write("\r\n".join(dong) + "\r\n")
@@ -1059,8 +1074,10 @@ def run_gui():
               style="Muted.TLabel").pack(side="left", padx=12, pady=(6, 0))
     lbl_cookie = ttk.Label(head, text="● chưa kiểm tra", style="Muted.TLabel")
     lbl_cookie.pack(side="right")
-    # Nut cap nhat: an san, chi hien khi GitHub bao co ban moi hon APP_VER.
-    nut_capnhat = ttk.Button(head, text="")
+    # Nut cap nhat LUON hien. Truoc day no an khi khong co ban moi, nhung nhu vay
+    # nguoi dung khong co cach nao biet app da kiem chua — tuong tinh nang khong co.
+    nut_capnhat = ttk.Button(head, text="Kiểm tra cập nhật")
+    nut_capnhat.pack(side="right", padx=(0, 14))
     ban_moi = {"tt": None}
 
     nb = ttk.Notebook(root)
@@ -1605,11 +1622,31 @@ def run_gui():
                             f"Chi tiết kỹ thuật:\n{detail[-800:]}")
                 elif kind == "capnhat":
                     ban_moi["tt"] = payload
-                    nut_capnhat.configure(text=f"Có bản mới {payload['ver']} — Cập nhật")
-                    nut_capnhat.pack(side="right", padx=(0, 14))
+                    nut_capnhat.configure(
+                        text=f"Có bản mới {payload['ver']} — Cập nhật", state="normal")
                     status.configure(
                         text=f"Có bản mới {payload['ver']} (đang dùng {APP_VER}). "
                              "Bấm nút góc trên bên phải để cập nhật.")
+                elif kind == "capnhat_thucong":
+                    if payload:
+                        ban_moi["tt"] = payload
+                        nut_capnhat.configure(
+                            text=f"Có bản mới {payload['ver']} — Cập nhật",
+                            state="normal")
+                        status.configure(
+                            text=f"Có bản mới {payload['ver']} "
+                                 f"(đang dùng {APP_VER}). Bấm nút để cập nhật.")
+                    else:
+                        nut_capnhat.configure(
+                            state="normal", text="Kiểm tra cập nhật")
+                        status.configure(
+                            text=f"Đang dùng bản mới nhất ({APP_VER}).")
+                        messagebox.showinfo(
+                            APP_NAME,
+                            f"Bạn đang dùng bản mới nhất ({APP_VER}).\n\n"
+                            "Nếu vừa có bản mới mà chưa thấy, có thể do mạng hoặc "
+                            f"GitHub tạm thời không trả lời.\nXem thủ công tại:\n"
+                            f"{TRANG_RELEASE}")
                 elif kind == "tai":
                     nut_capnhat.configure(text=f"Đang tải... {payload}%")
                 elif kind == "tai_xong":
@@ -1632,9 +1669,19 @@ def run_gui():
         root.after(120, pump)
 
     # ---------------- tu cap nhat
+    def kiem_lai_thu_cong():
+        """Nguoi dung tu bam 'Kiem tra cap nhat'."""
+        nut_capnhat.configure(state="disabled", text="Đang kiểm tra...")
+
+        def viec():
+            q.put(("capnhat_thucong", kiem_ban_moi()))
+
+        threading.Thread(target=viec, daemon=True).start()
+
     def chay_cap_nhat():
         tt = ban_moi.get("tt")
         if not tt:
+            kiem_lai_thu_cong()
             return
         if not getattr(sys, "frozen", False):
             webbrowser.open(TRANG_RELEASE)

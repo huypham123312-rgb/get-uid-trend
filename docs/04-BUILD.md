@@ -66,6 +66,24 @@ Hai lý do cũ để giữ `--console` đều đã được bù:
   có stdout; thiếu bước này thì mọi `print()` ném `AttributeError` giữa chừng.
 - `hide_console()` **giữ lại**, phục vụ khi chạy thẳng `python hguid.py` từ cmd.
 
+### 🐞 `--onefile` chạy HAI tiến trình — đừng đợi theo PID khi tự cập nhật
+
+Bootloader của PyInstaller đẻ thêm một tiến trình con để chạy code Python. Mở app
+luôn thấy **2 PID**; đóng app phải giết cả hai.
+
+Hệ quả cho `thay_file_va_chay_lai()`: bản đầu viết file `.bat` đợi **PID của tiến
+trình cha** thoát rồi mới `move` file mới đè lên. Chạy thử trong thư mục tạm:
+**`move` thất bại** vì tiến trình con vẫn giữ khoá `.exe` — mà `.bat` không kiểm mã
+lỗi nên vẫn chạy tiếp `start` và tự xoá. **Hỏng hoàn toàn im lặng**: người dùng thấy
+app mở lại bình thường, vẫn bản cũ.
+
+✅ Cách đúng (đã đo lại, thành công): **không theo dõi PID nào cả** — cứ thử `move`
+lại mỗi 2 giây cho tới khi Windows nhả khoá, tối đa 40 lần (~80 giây). Quá hạn thì
+`.bat` dừng lại và in đường dẫn file đã tải về để người dùng tự chép, **không** im lặng.
+
+⚠️ Test tính năng này **phải chạy thật trên một bản copy trong thư mục tạm**, đừng
+chỉ đọc code: cả hai lỗi trên đều trông hoàn toàn hợp lý khi đọc.
+
 ### Cách kiểm chứng exe đã hết console (không cần mở app)
 
 Đọc trường **subsystem** trong PE header: `2` = GUI (không console), `3` = Console.

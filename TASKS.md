@@ -20,6 +20,37 @@
 
 ## ĐÃ XONG
 
+### v1.4 — 21/12/2025
+
+- [x] **Nút "Kiểm tra cập nhật" LUÔN hiện** ở góc trên bên phải.
+      v1.3 chỉ hiện nút khi có bản mới — chủ mở app không thấy gì nên tưởng tính năng
+      không có. Nay nút luôn ở đó: không có bản mới thì báo "Đang dùng bản mới nhất".
+
+### v1.3 — 21/12/2025
+
+- [x] **Tự cập nhật từ GitHub Releases** (chủ yêu cầu, làm theo mẫu `convert file` —
+      app đó dùng `tauri-plugin-updater`, Python/Tkinter không có thứ tương đương nên
+      tự viết).
+
+      Luồng: mở app → thread nền hỏi `releases/latest` → tag mới hơn `APP_VER` thì
+      hiện nút → bấm → tải kèm % tiến độ → **kiểm SHA-256** → `.bat` thay file rồi
+      mở lại app.
+
+      Chốt an toàn (**đã test thật cả hai**): hash lệch → xoá file tải về, không cài;
+      bản phát hành thiếu `.sha256` → từ chối cài. Lỗi khi *kiểm tra* cập nhật thì im
+      lặng — hỏng mạng không được làm phiền người dùng.
+
+      `_ver_tuple()` so sánh bằng tuple số nguyên, không so chuỗi: `"1.10" < "1.9"`
+      nếu so chuỗi.
+
+- [x] **🐞 `--onefile` chạy HAI tiến trình — bẫy làm hỏng cập nhật trong im lặng**
+      Bản `.bat` đầu tiên đợi PID tiến trình cha thoát rồi mới `move`. Chạy thử thật
+      trong thư mục tạm: **`move` thất bại** vì tiến trình con còn giữ khoá `.exe`,
+      mà `.bat` không kiểm mã lỗi nên vẫn `start` + tự xoá → người dùng thấy app mở
+      lại bình thường, vẫn bản cũ. Sửa: bỏ hẳn việc theo dõi PID, thử `move` lại mỗi
+      2 giây tối đa 40 lần; quá hạn thì in đường dẫn file đã tải để chép tay.
+      Đo lại sau khi sửa: đổi file **thành công**. Chi tiết ở `docs/04-BUILD.md`.
+
 ### v1.2 — 21/12/2025
 
 - [x] **🐞 LỖI GỐC THẬT: reel trả Video ID — bản vá `POST_KEYS` KHÔNG đủ**
