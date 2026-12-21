@@ -23,7 +23,7 @@ import webbrowser
 from urllib.parse import urlparse, quote
 
 APP_NAME = "Get UID _ TREND"
-APP_VER = "1.2"
+APP_VER = "1.3"
 
 # Ky hieu "chep" hien trong o Post ID. Da do tren Treeview Windows 21/12/2025:
 # U+29C9 hien ro va dung nghia (hai hinh vuong chong nhau).
@@ -754,6 +754,130 @@ def resolve_batch(links, cookie=None, proxy=None, threads=3, delay=0.8,
 
 
 # --------------------------------------------------------------------------
+# 4B. tu cap nhat (hoi GitHub Releases)
+# --------------------------------------------------------------------------
+GITHUB_REPO = "huypham123312-rgb/get-uid-trend"
+API_RELEASE = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+TRANG_RELEASE = f"https://github.com/{GITHUB_REPO}/releases/latest"
+
+
+def _ver_tuple(s):
+    """'v1.10' -> (1, 10). So sanh bang tuple so, khong so sanh chuoi:
+    '1.10' < '1.9' neu so sanh chuoi, sai hoan toan."""
+    return tuple(int(x) for x in re.findall(r"\d+", str(s or "")))
+
+
+def kiem_ban_moi(timeout=8):
+    """Hoi GitHub xem co ban moi hon APP_VER khong.
+
+    -> dict {ver, url_exe, url_sha, ghi_chu} neu CO ban moi, nguoc lai None.
+    MOI loi (mat mang, API gioi han, chua co release) deu tra None — kiem tra
+    cap nhat that bai thi im lang, khong duoc lam phien nguoi dung.
+    """
+    try:
+        import requests
+        r = requests.get(API_RELEASE, timeout=timeout,
+                         headers={"accept": "application/vnd.github+json"})
+        if r.status_code != 200:
+            return None
+        d = r.json()
+        ver = str(d.get("tag_name") or "").lstrip("vV")
+        if not ver or _ver_tuple(ver) <= _ver_tuple(APP_VER):
+            return None
+        url_exe = url_sha = ""
+        for a in (d.get("assets") or []):
+            ten = (a.get("name") or "").lower()
+            if ten.endswith(".sha256"):
+                url_sha = a.get("browser_download_url") or ""
+            elif ten.endswith(".exe"):
+                url_exe = a.get("browser_download_url") or ""
+        return {"ver": ver, "url_exe": url_exe, "url_sha": url_sha,
+                "ghi_chu": (d.get("body") or "")[:500]}
+    except Exception:
+        return None
+
+
+def tai_ban_moi(url_exe, url_sha="", tien_do=None, timeout=180):
+    """Tai exe moi ve thu muc tam va KIEM SHA-256. -> duong dan file tai duoc.
+
+    Khong khop hash thi xoa file va nem loi — tuyet doi khong cho chay mot file
+    thuc thi khong dung ban da phat hanh.
+    """
+    import hashlib
+    import tempfile
+
+    import requests
+    if not url_exe:
+        raise RuntimeError("Bản phát hành không có file .exe")
+
+    mong_doi = ""
+    if url_sha:
+        try:
+            rs = requests.get(url_sha, timeout=30)
+            if rs.status_code == 200:
+                phan = rs.text.strip().split()
+                if phan:
+                    mong_doi = phan[0].lower()
+        except Exception:
+            mong_doi = ""
+
+    r = requests.get(url_exe, timeout=timeout, stream=True)
+    r.raise_for_status()
+    tong = int(r.headers.get("content-length") or 0)
+    dich = os.path.join(tempfile.gettempdir(), "GetUID-TREND-moi.exe")
+    h = hashlib.sha256()
+    da = 0
+    with open(dich, "wb") as f:
+        for khoi in r.iter_content(65536):
+            if not khoi:
+                continue
+            f.write(khoi)
+            h.update(khoi)
+            da += len(khoi)
+            if tien_do:
+                tien_do(da, tong)
+
+    if mong_doi and h.hexdigest().lower() != mong_doi:
+        try:
+            os.remove(dich)
+        except Exception:
+            pass
+        raise RuntimeError("File tải về không khớp SHA-256 — đã huỷ để an toàn")
+    if not mong_doi:
+        raise RuntimeError("Bản phát hành thiếu file .sha256 — không kiểm được "
+                           "tính toàn vẹn, dừng để an toàn")
+    return dich
+
+
+def thay_file_va_chay_lai(file_moi):
+    """Windows khoa file .exe dang chay nen khong ghi de truc tiep duoc.
+
+    Nho mot file .bat: doi tien trinh nay thoat han roi moi doi file va chay lai.
+    """
+    import subprocess
+    import tempfile
+    if not getattr(sys, "frozen", False):
+        raise RuntimeError("Chỉ bản .exe mới tự cập nhật được. "
+                           "Bản chạy từ mã nguồn thì dùng git pull.")
+    hien_tai = os.path.abspath(sys.executable)
+    pid = os.getpid()
+    bat = os.path.join(tempfile.gettempdir(), "capnhat-getuid.bat")
+    dong = [
+        "@echo off",
+        ":doi",
+        'tasklist /FI "PID eq ' + str(pid) + '" 2>nul | find "' + str(pid) + '" >nul',
+        "if not errorlevel 1 (ping -n 2 127.0.0.1 >nul & goto doi)",
+        'move /y "' + file_moi + '" "' + hien_tai + '" >nul',
+        'start "" "' + hien_tai + '"',
+        'del "%~f0"',
+    ]
+    with open(bat, "w", encoding="utf-8") as f:
+        f.write("\r\n".join(dong) + "\r\n")
+    co = 0x08000000  # CREATE_NO_WINDOW: dung nhay cua so den
+    subprocess.Popen(["cmd", "/c", bat], creationflags=co, close_fds=True)
+
+
+# --------------------------------------------------------------------------
 # 5. export
 # --------------------------------------------------------------------------
 COLS = ["input", "post", "post_conf", "post_alts", "uid", "kind", "owner",
@@ -935,6 +1059,9 @@ def run_gui():
               style="Muted.TLabel").pack(side="left", padx=12, pady=(6, 0))
     lbl_cookie = ttk.Label(head, text="● chưa kiểm tra", style="Muted.TLabel")
     lbl_cookie.pack(side="right")
+    # Nut cap nhat: an san, chi hien khi GitHub bao co ban moi hon APP_VER.
+    nut_capnhat = ttk.Button(head, text="")
+    ban_moi = {"tt": None}
 
     nb = ttk.Notebook(root)
     nb.pack(fill="both", expand=True, padx=12, pady=(0, 8))
@@ -1476,9 +1603,70 @@ def run_gui():
                             "dùng tab DÁN HTML (Ctrl+U → Ctrl+A → Ctrl+C) là chắc ăn nhất.\n"
                             "3) Hoặc nhập proxy VPS vào ô Proxy.\n\n"
                             f"Chi tiết kỹ thuật:\n{detail[-800:]}")
+                elif kind == "capnhat":
+                    ban_moi["tt"] = payload
+                    nut_capnhat.configure(text=f"Có bản mới {payload['ver']} — Cập nhật")
+                    nut_capnhat.pack(side="right", padx=(0, 14))
+                    status.configure(
+                        text=f"Có bản mới {payload['ver']} (đang dùng {APP_VER}). "
+                             "Bấm nút góc trên bên phải để cập nhật.")
+                elif kind == "tai":
+                    nut_capnhat.configure(text=f"Đang tải... {payload}%")
+                elif kind == "tai_xong":
+                    nut_capnhat.configure(text="Đang cài...")
+                    try:
+                        thay_file_va_chay_lai(payload)
+                        root.destroy()
+                        return
+                    except Exception as e:
+                        nut_capnhat.configure(state="normal", text="Cập nhật")
+                        messagebox.showerror(APP_NAME, f"Không cài được: {e}")
+                elif kind == "tai_loi":
+                    nut_capnhat.configure(state="normal", text="Thử cập nhật lại")
+                    messagebox.showerror(
+                        APP_NAME,
+                        f"Tải bản mới thất bại.\n\n{payload}\n\n"
+                        f"Bạn có thể tải tay ở:\n{TRANG_RELEASE}")
         except _queue.Empty:
             pass
         root.after(120, pump)
+
+    # ---------------- tu cap nhat
+    def chay_cap_nhat():
+        tt = ban_moi.get("tt")
+        if not tt:
+            return
+        if not getattr(sys, "frozen", False):
+            webbrowser.open(TRANG_RELEASE)
+            return
+        if not messagebox.askyesno(
+                APP_NAME,
+                f"Có bản mới {tt['ver']} (bạn đang dùng {APP_VER}).\n\n"
+                "Tải về và cập nhật ngay? App sẽ tự tắt rồi mở lại.\n"
+                "Kết quả đang hiện trên bảng sẽ mất — xuất Excel trước nếu cần."):
+            return
+        nut_capnhat.configure(state="disabled", text="Đang tải...")
+
+        def viec():
+            try:
+                def tien_do(da, tong):
+                    if tong:
+                        q.put(("tai", int(da * 100 / tong)))
+                f = tai_ban_moi(tt["url_exe"], tt.get("url_sha", ""), tien_do)
+                q.put(("tai_xong", f))
+            except Exception as e:
+                q.put(("tai_loi", f"{type(e).__name__}: {e}"))
+
+        threading.Thread(target=viec, daemon=True).start()
+
+    nut_capnhat.configure(command=chay_cap_nhat)
+
+    def _hoi_ban_moi():
+        tt = kiem_ban_moi()
+        if tt:
+            q.put(("capnhat", tt))
+
+    threading.Thread(target=_hoi_ban_moi, daemon=True).start()
 
     pump()
     root.mainloop()
