@@ -23,7 +23,7 @@ import webbrowser
 from urllib.parse import urlparse, quote
 
 APP_NAME = "Get UID _ TREND"
-APP_VER = "1.5"
+APP_VER = "1.6"
 
 # Ky hieu "chep" hien trong o Post ID. Da do tren Treeview Windows 21/12/2025:
 # U+29C9 hien ro va dung nghia (hai hinh vuong chong nhau).
@@ -1203,7 +1203,9 @@ def run_gui():
     widths = (38, 300, 190, 168, 250, 128, 58, 165)
     tv = ttk.Treeview(res_wrap, columns=cols, show="headings", height=12)
     for c, h, w in zip(cols, heads, widths):
-        tv.heading(c, text=h)
+        # anchor="w" cho CA heading lan cell. Thieu o heading thi ttk tu can GIUA
+        # tieu de trong khi du lieu can trai -> nhin nhu bang bi lech cot.
+        tv.heading(c, text=h, anchor="w")
         tv.column(c, width=w, anchor="w", stretch=(c == "link"))
     vsb = ttk.Scrollbar(res_wrap, orient="vertical", command=tv.yview)
     hsb = ttk.Scrollbar(res_wrap, orient="horizontal", command=tv.xview)
@@ -1290,23 +1292,25 @@ def run_gui():
             return state["rows"][idx]
         return None
 
-    def nhay_da_chep(nhan="✓ ĐÃ CHÉP"):
-        """Bao ngay TAI DONG vua bam: doi mau dong + doi duoi o Post ID trong ~1 giay.
+    def nhay_da_chep(nhan="✓ ĐÃ CHÉP", cot="post"):
+        """Bao ngay TAI DONG vua bam: doi mau dong + doi duoi o vua chep, ~1 giay.
 
         Dong trang thai nam tan tren dau bang nen bam xong khong ai thay gi — phan
         hoi phai o ngay cho mat dang nhin.
+        `cot` = ten cot trong `cols` (post / owner). nhan=None thi chi nhay mau.
         """
         s = tv.selection()
         if not s:
             return
+        vi_tri = cols.index(cot) if cot in cols else -1
         item = s[0]
         tag_cu = tv.item(item, "tags")
         gia_tri_cu = list(tv.item(item, "values"))
         moi = list(gia_tri_cu)
         # nhan=None: chi nhay mau (vd copy UID — doi chu o o Post ID la sai cho).
-        if nhan and len(moi) > 2 and moi[2] not in ("", "-"):
-            so = str(moi[2]).split(ICON_COPY)[0].rstrip()
-            moi[2] = f"{so}  {nhan}"
+        if nhan and 0 <= vi_tri < len(moi) and moi[vi_tri] not in ("", "-"):
+            so = str(moi[vi_tri]).split(ICON_COPY)[0].rstrip()
+            moi[vi_tri] = f"{so}  {nhan}"
         tv.item(item, tags=("vua_chep",), values=moi)
 
         def tra_lai():
@@ -1321,9 +1325,20 @@ def run_gui():
             root.clipboard_clear()
             root.clipboard_append(r["post"])
             status.configure(text=f"Đã copy Post ID: {r['post']}  → dán vào trình ads")
-            nhay_da_chep()
+            nhay_da_chep(cot="post")
         else:
             status.configure(text="Dòng này không có Post ID.")
+
+    def copy_owner():
+        r = sel_row()
+        if r and r.get("owner"):
+            root.clipboard_clear()
+            root.clipboard_append(r["owner"])
+            status.configure(
+                text=f"Đã copy Page/Owner ID: {r['owner']}  → xem mọi quảng cáo của trang này")
+            nhay_da_chep(cot="owner")
+        else:
+            status.configure(text="Dòng này không có Page/Owner ID.")
 
     def copy_alts():
         r = sel_row()
@@ -1436,6 +1451,7 @@ def run_gui():
 
     menu.add_command(label="Copy Post ID (dán vào trình ads)", command=copy_post)
     menu.add_command(label="Copy ID khác (thử nếu ID trên sai)", command=copy_alts)
+    menu.add_command(label="Copy Page/Owner ID", command=copy_owner)
     menu.add_command(label="Copy UID đầy đủ", command=copy_uid)
     menu.add_command(label="Copy link", command=copy_link)
     menu.add_separator()
@@ -1444,25 +1460,29 @@ def run_gui():
     tv.bind("<Button-3>", lambda e: (tv.selection_set(tv.identify_row(e.y)) if tv.identify_row(e.y) else None,
                                      menu.tk_popup(e.x_root, e.y_root)))
 
-    # Treeview khong nhet duoc nut vao trong o, nen cho bam THANG vao o Post ID la
-    # chep luon — nhanh hon nut, va day la thao tac dung nhieu nhat.
-    COT_POST = f"#{cols.index('post') + 1}"
+    # Treeview khong nhet duoc nut vao trong o, nen cho bam THANG vao o la chep luon
+    # — nhanh hon nut. Ap cho hai cot hay dung nhat: Post ID va Page/Owner.
+    O_CHEP = {
+        f"#{cols.index('post') + 1}": lambda: copy_post(),
+        f"#{cols.index('owner') + 1}": lambda: copy_owner(),
+    }
 
-    def bam_chep_post(e):
+    def bam_chep(e):
         if tv.identify_region(e.x, e.y) != "cell":
             return
-        if tv.identify_column(e.x) != COT_POST:
+        lam = O_CHEP.get(tv.identify_column(e.x))
+        if not lam:
             return
         hang = tv.identify_row(e.y)
         if not hang:
             return
         tv.selection_set(hang)
-        copy_post()
+        lam()
 
-    tv.bind("<Button-1>", bam_chep_post, add="+")
-    # Bam doi o cot Post ID thi da chep roi, dung mo them cua so chi tiet cho roi.
+    tv.bind("<Button-1>", bam_chep, add="+")
+    # Bam doi o cot chep duoc thi da chep roi, dung mo them cua so chi tiet cho roi.
     tv.bind("<Double-1>",
-            lambda e: None if tv.identify_column(e.x) == COT_POST else detail())
+            lambda e: None if tv.identify_column(e.x) in O_CHEP else detail())
 
     def clear():
         state["rows"] = []
@@ -1591,14 +1611,16 @@ def run_gui():
                     tag = "ok" if r.get("post_source") == "link" else (
                         "bad" if not r.get("uid") else (
                             "warn" if r.get("post_source") != "html" else "ok"))
-                    # Them ky hieu copy vao o Post ID de nguoi dung biet bam duoc.
-                    # Chi la CHU trong o — copy_post() lay so tu state["rows"] nen
-                    # khong bao gio dinh ky tu nay vao clipboard hay file xuat.
+                    # Them ky hieu copy vao o Post ID va Page/Owner de nguoi dung
+                    # biet bam duoc. Chi la CHU trong o — ham copy lay so tu
+                    # state["rows"] nen ky tu nay khong bao gio dinh vao clipboard
+                    # hay file xuat.
                     o_post = f"{r['post']}  {ICON_COPY}" if r.get("post") else "-"
+                    o_owner = f"{r['owner']}  {ICON_COPY}" if r.get("owner") else "-"
                     tv.insert("", "end", values=(
                         len(state["rows"]), r.get("input", "")[:150],
                         o_post, r.get("post_conf") or "-",
-                        r.get("uid") or "-", r.get("owner") or "-",
+                        r.get("uid") or "-", o_owner,
                         r.get("kind") or "-", r.get("status", "")), tags=(tag,))
                     tv.see(tv.get_children()[-1])
                     prog["value"] = done_count["n"]
@@ -1872,9 +1894,11 @@ HELP_TEXT = """HƯỚNG DẪN DÙNG Get UID _ TREND
    - Màu từng dòng: xanh = tin được, vàng = nên kiểm lại, đỏ = không ra ID.
 
    CHÉP NHANH POST ID — 3 cách, chọn cách nào cũng được:
-   - Ô cột "Post ID (dán vào trình ads)" có ký hiệu ⧉ ở cuối — bấm vào ô đó là
-     chép ngay số của dòng, không cần bấm trúng ký hiệu. Dòng trạng thái phía dưới
-     sẽ báo "Đã copy Post ID: ...". Ký hiệu ⧉ KHÔNG bị chép theo.
+   - Ô nào có ký hiệu ⧉ ở cuối là bấm vào chép được ngay: cột "Post ID (dán vào
+     trình ads)" và cột "Page/Owner". Bấm bất cứ đâu trong ô, không cần trúng ký
+     hiệu. Dòng đó nháy xanh kèm chữ "✓ ĐÃ CHÉP", và dòng trạng thái phía dưới
+     báo đã chép số nào. Ký hiệu ⧉ KHÔNG bị chép theo.
+   - Page/Owner ID dùng để xem **mọi quảng cáo của một trang** trong Ad Library.
    - Chọn dòng rồi bấm nút "Copy Post ID dòng chọn" ở thanh dưới.
    - Nút "Copy tất cả Post ID" → chép cả cột, dán một lượt vào trình ads.
 
