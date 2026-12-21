@@ -20,6 +20,27 @@
 
 ## ĐÃ XONG
 
+### v1.5 — 21/12/2025 — ✅ cập nhật tự động ĐÃ CHẠY THẬT
+
+- [x] **Sửa nốt 2 nguyên nhân làm cập nhật kẹt**, chỉ lộ khi chạy thật từ bản 1.3:
+      • Tiến trình **con mồ côi** sống lâu hơn cửa sổ, giữ khoá `.exe` → thử `move`
+        40 lần cũng vô ích. Nay `.bat` chạy `taskkill /F /IM` trước khi đổi file.
+      • `root.destroy()` làm bootloader PyInstaller đi dọn `_MEI...`, dọn không được
+        thì bật hộp **"Failed to remove temporary directory"** và **dừng ở đó** → app
+        không thoát hẳn, file khoá mãi. Nay thoát bằng `os._exit(0)`, bỏ qua dọn dẹp.
+
+- [x] **Nghiệm thu đầu-cuối trên exe thật:** build một bản `APP_VER=1.0` (code mới),
+      chạy, bấm nút cập nhật → nó tự tải, kiểm SHA-256, thay file, mở lại.
+      File từ **14.490.369 bytes (1.0)** thành **14.487.816 bytes**, SHA-256
+      `d759cfe3…` **khớp đúng bản 1.5 trên GitHub**.
+
+      ⚠️ **Bài học đo đạc:** lần đo đầu tôi kết luận "thất bại" vì chỉ đợi ~75 giây.
+      Luồng này cần: tải ~14 MB + `taskkill` + chờ nhả khoá + mở lại — đo quá sớm là
+      kết luận sai rồi đi sửa thứ không hỏng. Đợi đủ, hoặc kiểm bằng SHA-256 của file.
+
+      ⚠️ Không test được bằng cách gửi click tự động khi **máy đang khoá màn hình** —
+      `SetCursorPos` vẫn báo đúng toạ độ nhưng input không tới app.
+
 ### v1.4 — 21/12/2025
 
 - [x] **Nút "Kiểm tra cập nhật" LUÔN hiện** ở góc trên bên phải.
