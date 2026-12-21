@@ -1,0 +1,39 @@
+Get UID _ TREND v1.2 — HƯỚNG DẪN NHANH
+=====================================
+
+1. Double-click GetUID-TREND.exe
+2. Dán link Facebook vào ô trái (mỗi dòng 1 link)
+3. (Nên làm) Dán cookie vào ô phải → bấm "Kiểm tra cookie"
+4. Bấm "▶ BẮT ĐẦU LẤY UID"
+
+ĐỌC KỸ 2 CỘT NÀY — KHÁC NHAU:
+  • Post ID (dán vào trình ads) : 7766554433221100
+  • UID     (page_post)         : 100064123456789_7766554433221100
+
+→ Dán vào trình ads / Ad Library : dùng POST ID (cột thứ 3)
+→ Dùng cho tool/API khác         : dùng UID (cột thứ 5)
+
+LINK REEL: SỐ TRÊN LINK KHÔNG PHẢI POST ID
+  facebook.com/reel/9900112233445566  ← số này là ID video
+  Post ID thật                        : 7788990011223344
+  Muốn ra số thật thì PHẢI nhập cookie, hoặc dùng tab "DÁN HTML".
+  Không có cookie thì cột Post ID của reel chỉ là số chép lại từ link,
+  dán vào trình quảng cáo sẽ không ra bài. Xem cột "Độ tin cậy":
+  "Trung bình" nghĩa là chưa chắc, nên mở "Xem chi tiết" thử ID khác.
+
+CẤU HÌNH KHUYẾN NGHỊ (ô Luồng / Delay):
+  1-20 link   → 3 / 0.8      |  20-100 link → 2 / 1.5
+  >100 link   → 2 / 2-3      |  đang bị chặn → 1 / 3
+
+Chuột phải vào dòng → "Copy Post ID (dán vào trình ads)".
+Nút "Copy tất cả Post ID" để copy cả cột.
+
+BỊ CHẶN / KHÔNG RA ID:
+  Dùng tab "DÁN HTML": mở link trên Chrome → Ctrl+U → Ctrl+A → Ctrl+C
+  → dán vào tab đó → PHÂN TÍCH. Cách này không bao giờ bị chặn.
+
+LỖI COOKIE:
+  App ghi rõ lý do (thiếu c_user / hết hạn / checkpoint / mạng).
+  Đọc đúng dòng đó. Xem README-VI.md mục 3.
+
+Chi tiết: README-VI.md

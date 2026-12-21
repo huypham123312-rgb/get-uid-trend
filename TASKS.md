@@ -1,0 +1,267 @@
+# TASKS.md — TRẠNG THÁI CÔNG VIỆC
+
+> **Mỗi lần sửa code, cập nhật file này.** Đây là bộ nhớ của dự án.
+> Người dùng (và AI) đọc file này để biết "đang ở đâu", không cần hỏi lại.
+
+---
+
+## TRẠNG THÁI HIỆN TẠI
+
+| Mục | Giá trị |
+|---|---|
+| Phiên bản | **1.2** |
+| Ngày phát hành | 21/12/2025 |
+| Nền tảng | Windows 10/11 (64-bit) |
+| Ngôn ngữ | Python 3.12 + Tkinter |
+| Đóng gói | PyInstaller onefile |
+| Trạng thái | ✅ Ổn định — đã test offline, **chưa verify với Facebook thật từ IP datacenter** |
+
+---
+
+## ĐÃ XONG
+
+### v1.2 — 21/12/2025
+
+- [x] **🐞 LỖI GỐC THẬT: reel trả Video ID — bản vá `POST_KEYS` KHÔNG đủ**
+
+      Chủ test có cookie, báo 2 link vẫn ra sai. Chạy lại chính 3 link đó bằng cookie
+      trong `config.json` (`cfg_load()`, không in ra) thì thấy nguyên nhân:
+      **Facebook nhét cả video id lẫn post id thật vào CÙNG khoá `post_id`.**
+
+      ```
+      /reel/9900112233445566  post_id = [9900112233445566, 7788990011223344, ...]
+      /reel/9911223344556677  post_id = [7766554433221100, 9911223344556677, ...]
+      ```
+
+      Nên lọc theo tên khoá là vô dụng — số trên link vẫn thuộc khoá bài, vẫn +130,
+      vẫn thắng; ID đúng rơi xuống `post_alts` (đúng chỗ chủ tìm thấy nó).
+
+      Sửa: `rank_post_ids()` **PHẠT** `score -= OID_BONUS` cho ID trùng số trên link
+      khi `kind` là reel/video và trang có ID bài khác (`co_bai_khac_oid`).
+      `confidence_of()` không bao giờ trả "Chắc chắn" cho reel/video.
+      Đo lại 3 link thật: **cả 3 ra đúng số chủ cần.**
+
+- [x] **Link `/share/...` giờ quét được**
+      Trước chỉ thử 1 URL: lúc dựng danh sách endpoint còn chưa biết nó là reel.
+      Nay sau khi theo redirect biết loại thật thì bổ sung endpoint của loại đó vào
+      hàng đợi. `share/r/AbC123XyZ9/` → `7766554433221100` (2 URL đã thử).
+
+- [x] **Đưa ID dự phòng ra ngoài cho dễ copy** (chủ yêu cầu), rồi **BỎ cột** theo
+      phản hồi tiếp theo: cột dài làm bảng rối, mà ID dự phòng nay hiếm dùng vì cột
+      Post ID đã ra đúng số. Đường copy giữ lại ở menu chuột phải, cửa sổ Xem chi tiết
+      và cột trong file Excel/CSV. Bảng về **8 cột** như cũ. Hàm chung `alts_text()`.
+
+- [x] **Ký hiệu ⧉ trong ô Post ID** (chủ yêu cầu) — báo cho người dùng biết bấm được.
+      Chỉ là CHỮ trong ô; `copy_post()` và `_row()` đọc số từ `state["rows"]` nên ký
+      hiệu không bao giờ lọt vào clipboard hay file Excel/CSV (có test chốt).
+
+      Đã đo 8 ứng viên trên Treeview Windows trước khi chọn — ảnh chụp cho thấy
+      **không cái nào ra ô vuông**, nhưng khác nhau nhiều về độ rõ:
+      `U+29C9 ⧉` rõ nhất và đúng nghĩa (hai hình vuông chồng nhau) → chọn cái này.
+      ⛔ `U+2750 ❐` vẽ ra **đúng một ô vuông** — dùng là người dùng tưởng lỗi font.
+      `U+1F4CB 📋` hiện được nhưng nhỏ và xám, khó nhận trong bảng.
+
+- [x] **Chép nhanh Post ID** (chủ yêu cầu) — 3 đường:
+      • **Bấm thẳng vào ô cột Post ID là chép luôn** (Treeview không nhét được nút vào
+        trong ô, nên đây là cách nhanh nhất). Bấm đúp ở cột đó không mở Xem chi tiết nữa.
+      • Nút **"Copy Post ID dòng chọn"** ở thanh dưới.
+      • Nút "Copy tất cả Post ID" như cũ.
+
+- [x] **Đổi nhãn "dán Ad Library" → "dán vào trình ads"** (chủ yêu cầu) ở cột bảng,
+      HEADERS file xuất, menu chuột phải, thanh trạng thái, hướng dẫn trong app và
+      `HUONG-DAN-NHANH.txt`. Giữ nguyên nút "Mở Ad Library" và khoá dict
+      `links["Ad Library (theo page)"]` — đổi hai chỗ đó sẽ làm hỏng nút mở trang.
+
+- [x] **🐞 Thanh nút dưới bảng bị đẩy khuất ở cỡ cửa sổ mặc định**
+      Phát hiện khi chụp màn hình kiểm: phải phóng to cửa sổ mới thấy hàng nút.
+      Nguyên nhân: `res_wrap` (bảng) pack trước với `expand=True` nên nuốt hết chỗ
+      còn lại. Sửa bằng `exp.pack(side="bottom", before=res_wrap)` — thanh nút luôn
+      được cấp chỗ, bảng tự co. Lỗi có sẵn từ bản cũ, nhưng nay mới lộ vì nút
+      "Copy Post ID dòng chọn" là thứ hay dùng.
+
+      ⚠️ Test case 1 ở `05-TEST.md` **đã phải sửa**: bản cũ khẳng định reel thì
+      Post ID = số trên link, dữ liệu thật bác bỏ. Thêm case 1b, 8, 9 ghim ca thật.
+
+- [x] **Bỏ hẳn cửa sổ cmd đen khi mở app** (chủ yêu cầu)
+
+      Bản 1.1 build `--console` rồi giấu bằng `hide_console()` — không đủ, vì `--onefile`
+      phải giải nén ~14 MB trước khi code Python chạy nên cửa sổ đen vẫn **nháy vài giây**.
+      Nay build `--windowed`. Kiểm chứng bằng PE subsystem: **1.2 = 2 (GUI)**, 1.1 = 3 (Console).
+
+      Bù lại hai thứ `--console` đang gánh:
+      • Chế độ CLI → thêm `attach_console()` mượn console của cmd đã gõ lệnh
+        (`AttachConsole(-1)`). Đã smoke test: `GetUID-TREND.exe --html ... --json` vẫn in ra.
+      • Traceback khi lỗi → `_excepthook` ghi thêm vào `%APPDATA%\HGUidTool\error.log`
+        (hộp thoại Tkinter thì vốn đã có sẵn từ trước).
+      • `_fix_stdio()` đổi `sys.stdout/stderr` None → devnull, nếu không mọi `print()`
+        ném `AttributeError` giữa chừng khi chạy windowed.
+
+      🐞 Bản vá đầu của `attach_console()` mở `CONOUT$` vô điều kiện → từ cmd thật,
+      `... --json > file` sẽ đẩy kết quả ra màn hình và file rỗng. Đã sửa: thoát sớm
+      khi `sys.stdout` khác None. Chi tiết + cách kiểm ở `docs/04-BUILD.md`.
+
+      Đã test trên exe đã build: PE subsystem = **2 (GUI)** · CLI `--html` in ra đủ ·
+      `> ket-qua.json` nhận 1165 byte JSON hợp lệ · link reel thật (không cookie) ra
+      `post_conf = "Trung bình (sai thì thử ID khác)"`, `post_source = "video"` —
+      đúng hành vi mới, không còn hứa "Chắc chắn".
+      GUI: đã chụp màn hình kiểm — tiêu đề `v1.2`, 3 tab, bảng 8 cột, hướng dẫn mới
+      hiển thị đủ, **không ô vuông** nào (`▸ ✔ ✖ • → 📋 🔗 🔍` đều ra đúng glyph).
+
+- [x] **🐞 Sửa lỗi nặng: reel trả Video ID thay vì Post ID, lại gắn nhãn "Chắc chắn"**
+
+      Ca thật: link `/reel/9900112233445566`, Post ID đúng là `7788990011223344`.
+      App cũ chọn số trên link (điểm 218 so với 100) → dán vào trình quảng cáo không ra bài.
+      Số đúng vẫn nằm trong `post_alts` nhưng người dùng không mở ra xem vì tin nhãn "Chắc chắn".
+
+      Sửa: thêm hằng `POST_KEYS`; `rank_post_ids()` chỉ cộng `OID_BONUS` khi khoá thuộc
+      `POST_KEYS` **hoặc** trang không bóc được khoá bài nào. `confidence_of()` nhận thêm
+      `kind`, hạ nhãn reel/video-lấy-từ-link xuống "Trung bình".
+      **Giữ nguyên `OID_BONUS = 130`** — giảm nó sẽ làm link permalink thua bài gợi ý.
+
+- [x] **Viết lại tab HƯỚNG DẪN** (`HELP_TEXT`, 71 → 195 dòng)
+
+      Thêm: cảnh báo link reel kèm ca thật · mục 1 so sánh **có cookie vs không
+      cookie** từng trường (Post ID, UID, Page, Ad Archive, trạng thái) · mục 2 lấy
+      cookie 8 bước + 5 dấu hiệu dán nhầm chỗ · mục 3 liệt kê **đủ 6 thông báo** của
+      nút Kiểm tra cookie kèm cách xử lý từng ca · mục 6 cấu hình khuyến nghị theo
+      số link. Bỏ số phiên bản khỏi tiêu đề (tiêu đề cửa sổ đã hiện `APP_VER`).
+
+      ⛔ **Gỡ câu SAI ở mục MẸO cũ:** *"Link reel/video: Post ID = ID trên link,
+      chắc chắn đúng"* — đúng cái lỗi vừa vá ở trên.
+
+      ⚠️ Ô hướng dẫn dùng font `Segoe UI` (font tỉ lệ) + `wrap="word"` → **không vẽ
+      bảng kẻ khung được**, chữ lệch hàng và bị bẻ dòng. Đã chuyển hết sang danh sách
+      thụt lề, mọi dòng ≤ 80 ký tự. Đừng thêm bảng `┌─┬─┐` vào đây.
+
+      `HUONG-DAN-NHANH.txt` thêm khối reel + cấu hình khuyến nghị gọn.
+
+      Đã test: `py_compile` sạch · `build()` **7/7 case** (thêm case 5–6 cho ca reel, case 7
+      ghim permalink vẫn thắng bài gợi ý) · fixture1 + loginwall khớp kỳ vọng mục 1.
+      **Chưa test:** GUI trên Windows thật, và chưa chạy với Facebook thật (máy dev thiếu
+      `requests`, chỉ chạy được chế độ `--html` offline).
+
+### v1.1 — 21/12/2025
+
+- [x] **Tách rõ Post ID khỏi UID**
+      Thêm cột `Post ID (dán Ad Library)` đứng riêng, `UID (page_post)` đứng riêng.
+      Người dùng không phải tự tách số nữa.
+- [x] **Thêm cột "Độ tin cậy"**
+      4 mức: Chắc chắn (từ link) / Cao / Trung bình / Thấp.
+- [x] **Xếp hạng Post ID** (`rank_post_ids`)
+      Ưu tiên `top_level_post_id` > `post_id` > `story_fbid` > `video_id`;
+      cộng 130 điểm nếu ID trùng link.
+- [x] **Danh sách ID dự phòng** (`post_alts`)
+      Cửa sổ "Xem chi tiết" hiện các ID khác để thử nếu ID chính sai.
+- [x] **Menu chuột phải mới**: Copy Post ID / Copy UID / Copy link / Mở Ad Library / Xem chi tiết.
+- [x] **Nút "Copy tất cả Post ID"** — copy cả cột, dán thẳng vào Ad Library.
+- [x] **Sửa lỗi kiểm tra cookie treo**
+      Nguyên nhân: so sánh `"c_user=" in r.text` (sai) + thiếu `try/except` trong luồng nền.
+      Đã viết lại `cookie_ok()` trả 3 giá trị và luôn có kết quả.
+- [x] **Thông báo lỗi cookie rõ ràng**: thiếu c_user / sai định dạng / hết hạn / checkpoint / mạng.
+- [x] **Cột Excel/CSV mới**: Post ID, Độ tin cậy.
+- [x] **Bỏ emoji khỏi nút bấm** (hiện ô vuông trên Windows).
+- [x] **Bộ tài liệu cho AI**: `CLAUDE.md`, `docs/01` → `docs/05`, `PROMPTS.md`, `AGENTS.md`.
+
+### v1.0 — 20/12/2025
+
+- [x] Bóc ID từ HTML: regex + parse JSON nhúng + meta tag + `feedback_id` base64.
+- [x] Thử nhiều endpoint: www / m / mbasic / video.php / plugin.
+- [x] Theo redirect cho link `/share/...`.
+- [x] GUI Tkinter: nhập link, cookie, proxy, luồng, delay.
+- [x] Xuất CSV / Excel.
+- [x] Chế độ CLI: `--html`, `--json`, `--file`, `--out`.
+- [x] Tab DÁN HTML (chạy offline, không bị chặn).
+- [x] Ẩn cửa sổ console khi chạy exe.
+
+---
+
+## ĐANG LÀM
+
+*(trống)*
+
+---
+
+## CHỜ LÀM (có tiêu chí nghiệm thu)
+
+### P1 — Ưu tiên cao
+
+#### [ ] Kiểm tra Post ID ngay trong app (không cần mở trình duyệt)
+**Vấn đề:** Người dùng vẫn phải dán thử vào Ad Library để biết đúng/sai.
+
+**Hướng làm:** thêm nút "Kiểm tra Post ID" → `GET https://www.facebook.com/ads/library/?id={post}`
+→ đọc xem có kết quả hay "Không tìm thấy".
+
+**Tiêu chí nghiệm thu:**
+- [ ] Có nút, chạy trong luồng nền (không treo GUI)
+- [ ] Post ID đúng → báo "Tìm thấy"; sai → "Không tìm thấy"
+- [ ] Bị chặn → báo rõ "Không kiểm tra được (bị chặn)", **không** báo sai là "không tìm thấy"
+- [ ] Có timeout ≤ 20s
+
+**Rủi ro:** Ad Library là SPA, HTML có thể không chứa kết quả → cần kiểm tra thực tế trước.
+
+---
+
+#### [ ] Xuất kèm link Ad Library cho từng dòng
+**Tiêu chí nghiệm thu:**
+- [ ] Thêm cột `Link Ad Library` = `https://www.facebook.com/ads/library/?id={post}`
+- [ ] Click được trong Excel (hyperlink thật, không phải text)
+- [ ] Không ảnh hưởng cột cũ
+
+---
+
+### P2 — Ưu tiên trung bình
+
+#### [ ] Lưu lịch sử chạy
+- [ ] Lưu 500 link gần nhất vào `history.json`
+- [ ] Có nút "Xem lịch sử", bấm vào để dán lại vào ô link
+- [ ] Không lưu cookie vào history
+
+#### [ ] Cảnh báo trùng lặp
+- [ ] Nếu 2 link ra cùng Post ID → đánh dấu vàng
+- [ ] Có nút "Bỏ dòng trùng"
+
+#### [ ] Mã hoá cookie khi lưu
+- [ ] Dùng `win32crypt` nếu có, fallback plaintext nếu không
+- [ ] Không làm hỏng khả năng chạy trên máy sạch
+
+---
+
+### P3 — Cân nhắc
+
+#### [ ] Bản macOS
+Cần máy Mac thật để build `.app`. **Chưa có** → chưa làm.
+
+#### [ ] Đa ngôn ngữ (Việt / Anh)
+Chỉ làm khi có người dùng nước ngoài thực sự cần.
+
+---
+
+## NHỮNG THỨ KHÔNG LÀM (và lý do)
+
+| Yêu cầu | Lý do từ chối |
+|---|---|
+| Dùng Selenium/Playwright | Exe phình 200 MB+, không giao khách được |
+| Bypass checkpoint Facebook | Không khả thi về kỹ thuật, và dễ mất tài khoản người dùng |
+| Tự động đăng nhập bằng user/pass | Rủi ro bảo mật cao, Facebook chặn bằng 2FA |
+| Gửi cookie lên server để "xử lý hộ" | Vi phạm bảo mật nghiêm trọng |
+| Cam kết "100% lấy được mọi link" | Không trung thực — FB chặn là chuyện thật |
+
+---
+
+## NHẬT KÝ THAY ĐỔI
+
+| Ngày | Phiên bản | Nội dung | Người làm |
+|---|---|---|---|
+| 20/12/2025 | 1.0 | Bản đầu tiên | — |
+| 21/12/2025 | 1.1 | Tách Post ID/UID, sửa cookie, tài liệu AI | — |
+| 21/12/2025 | 1.2 | Sửa reel trả Video ID thay Post ID (`POST_KEYS`), viết lại tab HƯỚNG DẪN, bỏ cửa sổ cmd đen | Claude |
+
+---
+
+## GHI CHÚ CHO NGƯỜI TIẾP NHẬN
+
+1. **Đọc `CLAUDE.md` trước.** Luật ở đó không được vi phạm.
+2. **Post ID ≠ UID.** Đây là lỗi người dùng gặp nhiều nhất.
+3. **Chạy `docs/05-TEST.md` mục 3 trước khi sửa `build()`.**
+4. **IP datacenter bị chặn** — đừng cố "sửa" bằng cách đổi user-agent.
+5. Có gì không rõ → **hỏi người dùng**, đừng đoán.

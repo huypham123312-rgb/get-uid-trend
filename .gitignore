@@ -1,0 +1,30 @@
+# ---- Dữ liệu người dùng: TUYỆT ĐỐI không commit ----
+# config.json chứa cookie Facebook = toàn quyền tài khoản.
+# App lưu nó ở %APPDATA%\HGUidTool nên bình thường không nằm ở đây,
+# nhưng chặn sẵn phòng khi ai đó chạy bản dev và sinh ra trong thư mục này.
+config.json
+error.log
+history.json
+
+# ---- Sản phẩm build ----
+build/
+dist/
+out/
+out2/
+out3/
+*.exe
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+venv-*/
+.venv/
+
+# ---- Hệ điều hành / trình soạn ----
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
