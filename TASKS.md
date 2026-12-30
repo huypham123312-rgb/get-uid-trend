@@ -330,11 +330,21 @@ trên link thật có cookie**, đừng tin mỗi test.
 Giải được mà **không cần mua máy Mac**: repo công khai nên dùng **runner macOS của
 GitHub Actions** (miễn phí). Xem `docs/04-BUILD.md` mục "Bản macOS".
 
-⚠️ **Chưa chạy thử trên máy Mac thật.** Workflow và nhánh code macOS mới chỉ kiểm bằng
-đọc code + chạy phần logic trên Windows. Tiêu chí nghiệm thu còn lại:
-- [ ] Đẩy một tag, xem workflow chạy xanh và `.zip` được đính vào release
-- [ ] Mở `.app` trên máy Mac: quét được link, nhập cookie được, bảng không lệch cột
-- [ ] Nút cập nhật trên Mac tải đúng file `.zip` và mở Finder (không cố thay file)
+**Đã chạy thật 30/12/2025** (`workflow_dispatch` nhắm tag `v1.7`, run `52785751526`):
+
+- [x] Workflow xanh toàn bộ bước — **build chỉ 46 giây**, phần lâu là chờ runner macOS
+      xếp hàng (~25 phút lúc đó). Chờ lâu là chuyện thường, không phải lỗi.
+- [x] `GetUID-TREND-macos.zip` (13,1 MB) + `.sha256` tự đính vào release v1.7
+- [x] Gói chứa `.app` bundle hợp lệ: `Contents/MacOS/GetUID-TREND`, `Info.plist`,
+      `_CodeSignature` — 441 mục
+- [x] Bộ cập nhật chọn đúng cặp file: Windows lấy `.exe`+`.exe.sha256`, macOS lấy
+      `.zip`+`.zip.sha256`, **không lẫn sang nhau** dù release có đủ 4 file
+- [x] Tải thật bản macOS: 13.814.548 byte, **SHA-256 khớp**
+- [ ] **Còn lại:** mở `.app` trên máy Mac thật — quét link, nhập cookie, xem bảng.
+      Không ai trong dự án có máy Mac nên bước này chờ người dùng.
+
+⚠️ App **chưa ký số**: lần đầu mở trên Mac bị Gatekeeper chặn, phải chuột phải → Open →
+Open. Ký số cần tài khoản Apple Developer 99 USD/năm. Đã ghi trong README.
 
 #### [ ] Đa ngôn ngữ (Việt / Anh)
 Chỉ làm khi có người dùng nước ngoài thực sự cần.
