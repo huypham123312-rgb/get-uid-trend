@@ -25,6 +25,12 @@ from urllib.parse import urlparse, quote
 APP_NAME = "Get UID _ TREND"
 APP_VER = "1.7"
 
+# Nen tang dang chay. Phan GUI (Tkinter), boc ID va cookie chay nhu nhau ca hai noi;
+# chi phan TU CAP NHAT la khac han, vi macOS dong goi thanh .app bundle chu khong
+# phai mot file .exe doi cho duoc.
+LA_MAC = sys.platform == "darwin"
+LA_WIN = os.name == "nt"
+
 # Ky hieu "chep" hien trong o Post ID. Da do tren Treeview Windows 21/12/2025:
 # U+29C9 hien ro va dung nghia (hai hinh vuong chong nhau).
 # ⛔ Dung U+2750 — no ve ra dung mot o vuong, nguoi dung tuong loi font.
@@ -836,12 +842,15 @@ def kiem_ban_moi(timeout=8):
         ver = str(d.get("tag_name") or "").lstrip("vV")
         if not ver or _ver_tuple(ver) <= _ver_tuple(APP_VER):
             return None
+        # Moi ban phat hanh co file cho CA HAI nen tang. Chon dung file cua may
+        # dang chay, va chon dung file .sha256 DI KEM no (co nhieu file .sha256).
+        duoi = ".zip" if LA_MAC else ".exe"
         url_exe = url_sha = ""
         for a in (d.get("assets") or []):
             ten = (a.get("name") or "").lower()
-            if ten.endswith(".sha256"):
+            if ten.endswith(duoi + ".sha256"):
                 url_sha = a.get("browser_download_url") or ""
-            elif ten.endswith(".exe"):
+            elif ten.endswith(duoi):
                 url_exe = a.get("browser_download_url") or ""
         return {"ver": ver, "url_exe": url_exe, "url_sha": url_sha,
                 "ghi_chu": (d.get("body") or "")[:500]}
@@ -860,7 +869,8 @@ def tai_ban_moi(url_exe, url_sha="", tien_do=None, timeout=180):
 
     import requests
     if not url_exe:
-        raise RuntimeError("Bản phát hành không có file .exe")
+        raise RuntimeError("Bản phát hành không có file cho "
+                           + ("macOS (.zip)" if LA_MAC else "Windows (.exe)"))
 
     mong_doi = ""
     if url_sha:
@@ -876,7 +886,8 @@ def tai_ban_moi(url_exe, url_sha="", tien_do=None, timeout=180):
     r = requests.get(url_exe, timeout=timeout, stream=True)
     r.raise_for_status()
     tong = int(r.headers.get("content-length") or 0)
-    dich = os.path.join(tempfile.gettempdir(), "GetUID-TREND-moi.exe")
+    dich = os.path.join(tempfile.gettempdir(),
+                        "GetUID-TREND-moi" + (".zip" if LA_MAC else ".exe"))
     h = hashlib.sha256()
     da = 0
     with open(dich, "wb") as f:
@@ -909,8 +920,20 @@ def thay_file_va_chay_lai(file_moi):
     import subprocess
     import tempfile
     if not getattr(sys, "frozen", False):
-        raise RuntimeError("Chỉ bản .exe mới tự cập nhật được. "
+        raise RuntimeError("Chỉ bản đóng gói mới tự cập nhật được. "
                            "Bản chạy từ mã nguồn thì dùng git pull.")
+    if not LA_WIN:
+        # macOS: app la mot .app bundle (ca thu muc), khong phai mot file doi cho
+        # duoc; thay nong con vuong Gatekeeper va chu ky. Mo thu muc chua ban vua
+        # tai de nguoi dung keo vao Applications — dung thoi quen tren macOS.
+        try:
+            subprocess.Popen(["open", "-R", file_moi])
+        except Exception:
+            webbrowser.open(TRANG_RELEASE)
+        raise RuntimeError(
+            "Trên macOS hãy tự thay: bản mới vừa tải nằm ở\n" + file_moi
+            + "\n\nGiải nén rồi kéo Get UID _ TREND.app vào thư mục Applications, "
+              "ghi đè bản cũ.")
     hien_tai = os.path.abspath(sys.executable)
     ten_exe = os.path.basename(hien_tai)
     bat = os.path.join(tempfile.gettempdir(), "capnhat-getuid.bat")

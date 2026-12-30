@@ -1,0 +1,75 @@
+# Build bản macOS và đính vào bản phát hành.
+#
+# Vì sao cần workflow này: PyInstaller KHÔNG build chéo được — muốn ra bản macOS
+# thì phải chạy build trên chính macOS. Chủ dự án không có máy Mac, nhưng repo này
+# công khai nên GitHub cho dùng runner macOS miễn phí.
+#
+# Chạy khi: đẩy một tag `v*` (vd `git tag v1.8 && git push origin v1.8`),
+# hoặc bấm tay ở tab Actions.
+
+name: Build macOS
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag của bản phát hành cần đính file vào (vd v1.8)'
+        required: true
+
+permissions:
+  contents: write          # cần để tải file lên Release
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cài công cụ
+        run: pip install pyinstaller requests openpyxl
+
+      - name: Kiểm mã nguồn trước khi build
+        run: |
+          python -m py_compile hguid.py
+          python hguid.py --html test/fixture1.html --json
+
+      - name: Build .app
+        # Không truyền --icon: icon.ico là định dạng Windows, macOS cần .icns.
+        # Thiếu icon thì app vẫn chạy, chỉ hiện biểu tượng mặc định.
+        run: |
+          pyinstaller --noconfirm --windowed --name "GetUID-TREND" \
+            --hidden-import openpyxl --collect-submodules openpyxl \
+            hguid.py
+
+      - name: Đóng gói và tính SHA-256
+        # `ditto` giữ nguyên thuộc tính của bundle; `zip` thường làm hỏng .app.
+        run: |
+          cd dist
+          ditto -c -k --keepParent "GetUID-TREND.app" "GetUID-TREND-macos.zip"
+          shasum -a 256 "GetUID-TREND-macos.zip" > "GetUID-TREND-macos.zip.sha256"
+          cat "GetUID-TREND-macos.zip.sha256"
+          ls -lh GetUID-TREND-macos.zip
+
+      - name: Đính vào bản phát hành
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          gh release upload "$TAG" \
+            "dist/GetUID-TREND-macos.zip" \
+            "dist/GetUID-TREND-macos.zip.sha256" \
+            --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Giữ lại file build (phòng khi bước trên lỗi)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GetUID-TREND-macos
+          path: dist/GetUID-TREND-macos.zip*
+          if-no-files-found: warn

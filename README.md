@@ -136,4 +136,16 @@ python hguid.py --html test/fixture1.html --json
 
 ## Yêu cầu hệ thống
 
-Windows 10/11 64-bit. Bản chạy từ mã nguồn cần Python 3.12+.
+**Windows** 10/11 64-bit — tải `GetUID-TREND.exe`, chạy thẳng.
+
+**macOS** — tải `GetUID-TREND-macos.zip`, giải nén rồi kéo `GetUID-TREND.app` vào thư
+mục Applications. Lần đầu mở, macOS chặn vì app chưa ký số: bấm chuột phải vào app →
+**Open** → **Open** lần nữa (hoặc vào System Settings → Privacy & Security → Open Anyway).
+
+Bản chạy từ mã nguồn cần Python 3.12+, chạy được trên cả hai: `python hguid.py`.
+
+### Khác biệt giữa hai bản
+
+Phần lấy ID, cookie và giao diện giống hệt nhau. Chỉ khác chỗ tự cập nhật: bản Windows
+tự thay file rồi mở lại, bản macOS tải bản mới về, kiểm SHA-256 rồi mở Finder để bạn tự
+kéo vào Applications — vì `.app` là cả một thư mục, thay nóng dễ vướng Gatekeeper.

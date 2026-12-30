@@ -324,8 +324,17 @@ trên link thật có cookie**, đừng tin mỗi test.
 
 ### P3 — Cân nhắc
 
-#### [ ] Bản macOS
-Cần máy Mac thật để build `.app`. **Chưa có** → chưa làm.
+#### [x] Bản macOS — đã có đường build, 30/12/2025
+~~Cần máy Mac thật để build `.app`. **Chưa có** → chưa làm.~~
+
+Giải được mà **không cần mua máy Mac**: repo công khai nên dùng **runner macOS của
+GitHub Actions** (miễn phí). Xem `docs/04-BUILD.md` mục "Bản macOS".
+
+⚠️ **Chưa chạy thử trên máy Mac thật.** Workflow và nhánh code macOS mới chỉ kiểm bằng
+đọc code + chạy phần logic trên Windows. Tiêu chí nghiệm thu còn lại:
+- [ ] Đẩy một tag, xem workflow chạy xanh và `.zip` được đính vào release
+- [ ] Mở `.app` trên máy Mac: quét được link, nhập cookie được, bảng không lệch cột
+- [ ] Nút cập nhật trên Mac tải đúng file `.zip` và mở Finder (không cố thay file)
 
 #### [ ] Đa ngôn ngữ (Việt / Anh)
 Chỉ làm khi có người dùng nước ngoài thực sự cần.

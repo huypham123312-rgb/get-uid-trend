@@ -66,6 +66,40 @@ Hai lý do cũ để giữ `--console` đều đã được bù:
   có stdout; thiếu bước này thì mọi `print()` ném `AttributeError` giữa chừng.
 - `hide_console()` **giữ lại**, phục vụ khi chạy thẳng `python hguid.py` từ cmd.
 
+## Bản macOS — build bằng GitHub Actions, KHÔNG build từ Windows
+
+⛔ **PyInstaller không build chéo.** Muốn ra bản macOS thì phải chạy build trên chính
+macOS; từ Windows không có cách nào. Đây là lý do mục "Bản macOS" treo ở P3 suốt.
+
+✅ Cách đang dùng: **runner macOS của GitHub Actions** (miễn phí vì repo công khai) —
+`.github/workflows/build-macos.yml`. Không cần mua máy Mac.
+
+```bash
+# Phat hanh ban moi: tao release cho Windows nhu cu, roi day tag
+git tag v1.8 && git push origin v1.8
+```
+
+Workflow tự: build `.app` → `ditto` đóng thành `GetUID-TREND-macos.zip` → tính SHA-256
+→ `gh release upload` đính vào release của **đúng tag đó**. Chạy tay được ở tab Actions
+(`workflow_dispatch`, nhập tag).
+
+| Điểm khác Windows | Vì sao |
+|---|---|
+| Không truyền `--icon` | `icon.ico` là định dạng Windows; macOS cần `.icns`. Thiếu icon app vẫn chạy |
+| Đóng gói bằng `ditto`, không `zip` | `zip` thường làm hỏng thuộc tính của `.app` bundle |
+| Tên file `GetUID-TREND-macos.zip` | `kiem_ban_moi()` chọn asset theo đuôi: `.exe` cho Windows, `.zip` cho macOS |
+| File băm là `...zip.sha256` | Một release có nhiều `.sha256`; hàm chọn đúng cái đi kèm file của mình |
+
+### Tự cập nhật trên macOS: CỐ Ý không tự thay file
+
+Trên Windows app tự đổi file `.exe` rồi mở lại. Trên macOS **không làm vậy**: app là một
+`.app` bundle (cả thư mục), thay nóng còn vướng Gatekeeper và chữ ký. Thay vào đó app
+tải bản mới, kiểm SHA-256, rồi `open -R` mở Finder ngay tại file đó để người dùng kéo
+vào Applications — đúng thói quen trên macOS.
+
+⚠️ **Chưa chạy thử trên máy Mac thật** (dự án không có máy). Workflow và nhánh code
+macOS mới chỉ kiểm bằng đọc + chạy phần logic trên Windows.
+
 ### 🐞 `--onefile` chạy HAI tiến trình — đừng đợi theo PID khi tự cập nhật
 
 Bootloader của PyInstaller đẻ thêm một tiến trình con để chạy code Python. Mở app
